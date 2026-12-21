@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { User, Follow, Post, Product } = require('../models');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { HttpError } = require('../utils/httpError');
-const { validate } = require('../utils/validate');
+const { validate, usernameRule } = require('../utils/validate');
 const { parseCursor, buildPage } = require('../utils/pagination');
 const { serializeUser, serializePosts, serializeProduct, userSummary, followingSet } = require('../services/serializers');
 const { notify } = require('../services/notify');
@@ -38,12 +38,7 @@ const profileSchema = z.object({
   website: z.string().trim().max(200).optional(),
   category: z.string().trim().max(40).optional(),
   role: z.enum(['user', 'creator', 'seller']).optional(),
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9_.]{3,30}$/, 'Username must be 3-30 chars: letters, numbers, _ or .')
-    .optional(),
+  username: usernameRule.optional(),
 });
 
 router.patch('/me', requireAuth, validate(profileSchema), async (req, res) => {

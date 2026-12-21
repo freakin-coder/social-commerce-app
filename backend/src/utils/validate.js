@@ -1,4 +1,15 @@
+const { z } = require('zod');
 const { HttpError } = require('./httpError');
+
+// Path segments under /api/users that must not be shadowed by a profile
+const RESERVED_USERNAMES = ['online', 'me'];
+
+const usernameRule = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_.]{3,30}$/, 'Username must be 3-30 chars: letters, numbers, _ or .')
+  .refine((u) => !RESERVED_USERNAMES.includes(u), 'That username is reserved');
 
 // Validate req[source] against a zod schema and replace it with the parsed value.
 const validate = (schema, source = 'body') => (req, _res, next) => {
@@ -16,4 +27,4 @@ const validate = (schema, source = 'body') => (req, _res, next) => {
   next();
 };
 
-module.exports = { validate };
+module.exports = { validate, usernameRule };

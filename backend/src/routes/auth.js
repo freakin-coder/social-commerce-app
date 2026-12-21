@@ -5,17 +5,12 @@ const env = require('../config/env');
 const { User } = require('../models');
 const { signToken, requireAuth } = require('../middleware/auth');
 const { HttpError } = require('../utils/httpError');
-const { validate } = require('../utils/validate');
+const { validate, usernameRule } = require('../utils/validate');
 const { sendMail, isConfigured: mailerConfigured } = require('../services/mailer');
 const { serializeUser } = require('../services/serializers');
 
 const router = express.Router();
 
-const usernameRule = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z0-9_.]{3,30}$/, 'Username must be 3-30 chars: letters, numbers, _ or .');
 
 const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email('Valid email required'),
