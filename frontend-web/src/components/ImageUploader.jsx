@@ -52,7 +52,7 @@ export default function ImageUploader({ images, onChange, max = 4, label = 'Add 
           </button>
         )}
       </div>
-      <input ref={inputRef} type="file" accept="image/*" multiple={max > 1} hidden onChange={pick} />
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif" multiple={max > 1} hidden onChange={pick} />
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   )
