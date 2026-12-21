@@ -16,7 +16,7 @@ if (env.useCloudinary) {
   });
 }
 
-const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/heic': '.heic' };
+const EXT = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif' };
 
 // Upload an in-memory image (multer file). Uses Cloudinary when configured,
 // otherwise stores on local disk and returns a server-relative URL (/uploads/...).
@@ -31,7 +31,7 @@ async function uploadImage(file) {
     return { url: result.secure_url, publicId: result.public_id };
   }
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${EXT[file.mimetype] || path.extname(file.originalname) || '.img'}`;
+  const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${EXT[file.mimetype]}`;
   await fs.writeFile(path.join(UPLOAD_DIR, name), file.buffer);
   return { url: `/uploads/${name}`, publicId: `local:${name}` };
 }
@@ -64,4 +64,4 @@ async function releaseImages(images = []) {
   }
 }
 
-module.exports = { uploadImage, deleteImage, releaseImages, UPLOAD_DIR };
+module.exports = { uploadImage, deleteImage, releaseImages, UPLOAD_DIR, IMAGE_TYPES: Object.keys(EXT) };
