@@ -28,12 +28,17 @@ export default function NewProduct() {
   }
 
   const submit = async () => {
+    const price = Number(String(form.price).trim().replace(',', '.'))
+    if (!String(form.price).trim() || !Number.isFinite(price) || price < 0) {
+      setError('Enter a valid price, e.g. 12.50')
+      return
+    }
     setBusy(true)
     setError('')
     try {
       const res = await api.createProduct({
         ...form,
-        price: Number(form.price),
+        price,
         stock: form.stock ? Number(form.stock) : 0,
         currency: form.currency.toUpperCase(),
         images,
