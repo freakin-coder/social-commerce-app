@@ -268,6 +268,8 @@ describe('real-time chat', () => {
     expect(got.message.createdAt).toBeTruthy();
     expect(got.conversation.unreadCount).toBe(1);
     expect((await notif).actor.username).toBe('alice');
+    // Message notifications are counted by the chat badge, not the notifications badge
+    expect((await api.get('/api/notifications/unread-count').set(bob.auth)).body.count).toBe(0);
 
     // REST send also fans out over sockets
     const incoming2 = waitFor(sa, 'message:new');

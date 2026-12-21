@@ -84,7 +84,7 @@ URLs are absolute Cloudinary URLs or `/uploads/<file>` relative to the API origi
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
 | GET | `/notifications` | 🔒 | Paginated: `{ id, type: like\|comment\|follow\|message, actor, post, conversation, text, read, createdAt }` |
-| GET | `/notifications/unread-count` | 🔒 | `{ count }` |
+| GET | `/notifications/unread-count` | 🔒 | `{ count }` of unread non-message notifications (messages are counted by `/chat/unread-count`) |
 | POST | `/notifications/read-all` | 🔒 | `{ ok }` |
 | POST | `/notifications/:id/read` | 🔒 | `{ ok }` |
 

@@ -20,7 +20,7 @@ router.get('/', async (req, res) => {
 });
 
 router.get('/unread-count', async (req, res) => {
-  res.json({ count: await Notification.countDocuments({ recipient: req.user._id, read: false }) });
+  res.json({ count: await Notification.countDocuments({ recipient: req.user._id, read: false, type: { $ne: 'message' } }) });
 });
 
 router.post('/read-all', async (req, res) => {
