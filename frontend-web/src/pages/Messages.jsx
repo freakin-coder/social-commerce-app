@@ -125,7 +125,8 @@ function Thread({ conversationId, onRead, typing }) {
         const ack = await socket.timeout(8000).emitWithAck('message:send', { conversationId, text: body })
         if (!ack.ok) throw new Error(ack.error)
       } else {
-        await api.sendMessage(conversationId, body)
+        const { message } = await api.sendMessage(conversationId, body)
+        setMessages((m) => (m.some((x) => x.id === message.id) ? m : [...m, message]))
       }
     } catch (err) {
       setError(err.message)
@@ -223,7 +224,7 @@ export default function Messages() {
       </aside>
       <section className={`min-w-0 flex-1 ${conversationId ? '' : 'hidden md:block'}`}>
         {conversationId ? (
-          <Thread conversationId={conversationId} onRead={onRead} typing={Boolean(typingIn[conversationId])} />
+          <Thread key={conversationId} conversationId={conversationId} onRead={onRead} typing={Boolean(typingIn[conversationId])} />
         ) : (
           <div className="flex h-full items-center justify-center p-8 text-center text-stone-500">Select a conversation to start chatting.</div>
         )}

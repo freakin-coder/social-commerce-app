@@ -11,7 +11,6 @@ const { serializeUser } = require('../services/serializers');
 
 const router = express.Router();
 
-
 const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email('Valid email required'),
   username: usernameRule,
