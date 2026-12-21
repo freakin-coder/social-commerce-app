@@ -1,0 +1,78 @@
+# Vibe — self-contained deployment: API + realtime + MongoDB + local SLM + web UI.
+#
+#   cp .env.example .env   # set JWT_SECRET and your domain
+#   docker compose up -d --build
+#
+# Everything runs on one host. No external services required.
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    # Pull the chat + embedding models once on first boot.
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "ollama serve & sleep 3;
+       ollama pull $${OLLAMA_CHAT_MODEL:-qwen2.5:3b};
+       ollama pull $${EMBEDDING_MODEL:-nomic-embed-text};
+       wait"
+    environment:
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:3b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/${MONGO_DB:-vibe}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: 7d
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:3b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+      ADVISOR_DOMAIN: ${ADVISOR_DOMAIN:-beauty}
+      ADVISOR_ENABLED: ${ADVISOR_ENABLED:-true}
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "4000:4000"
+
+  web:
+    build:
+      context: ../frontend-web
+      args:
+        # Browser-facing API origin. Same-origin deployments can leave this
+        # empty and proxy /api + /socket.io through nginx instead (see below).
+        VITE_API_URL: ${VITE_API_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  mongo-data:
+  ollama-models:
+  uploads:
