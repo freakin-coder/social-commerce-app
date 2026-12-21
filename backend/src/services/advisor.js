@@ -2,6 +2,7 @@ const env = require('../config/env');
 const { getPack } = require('../config/domainPacks');
 const { Product, Follow } = require('../models');
 const { serializeProduct } = require('./serializers');
+const vectorIndex = require('./vectorIndex');
 
 // AI product advisor: keyword-scored catalog retrieval (RAG-lite) + a local
 // SLM (Ollama) that explains the matches in the domain's consultant voice.
@@ -27,8 +28,33 @@ function fieldText(p) {
   return [p.title, p.description, p.category, attributeText(p)].join(' ').toLowerCase();
 }
 
-// Score active products against the user's message. Deterministic and cheap;
-// the LLM is only used to phrase the recommendation, not to pick products.
+function keywordScore(p, { tokens, terms, followedSellers }) {
+  const title = p.title.toLowerCase();
+  const category = (p.category || '').toLowerCase();
+  const attrs = attributeText(p).toLowerCase();
+  const desc = (p.description || '').toLowerCase();
+  const all = fieldText(p);
+
+  let score = 0;
+  for (const t of tokens) {
+    if (title.includes(t)) score += W.title;
+    if (category.includes(t)) score += W.category;
+    if (attrs.includes(t)) score += W.attribute;
+    if (desc.includes(t)) score += W.description;
+  }
+  for (const term of terms) {
+    if (attrs.includes(term)) score += W.termAttribute;
+    else if (all.includes(term)) score += W.termAnywhere;
+  }
+  // Follow boost is a tiebreaker only — it must not create matches out of nothing.
+  if (score > 0 && followedSellers.has(String(p.seller?._id || p.seller))) score += W.follow;
+  if (p.stock <= 0) score += W.outOfStock;
+  return score;
+}
+
+// Hybrid retrieval: deterministic keyword scoring over the catalog, boosted by
+// dense-vector similarity so semantically-related products surface even when
+// the wording differs. The LLM only phrases the result; it never picks products.
 async function matchProducts(userId, message) {
   const tokens = tokenize(message);
   const lower = String(message).toLowerCase();
@@ -40,32 +66,36 @@ async function matchProducts(userId, message) {
     userId ? Follow.find({ follower: userId }).select('following').lean() : Promise.resolve([]),
   ]);
   const followedSellers = new Set(follows.map((f) => String(f.following)));
+  const ctx = { tokens, terms, followedSellers };
 
-  const scored = products.map((p) => {
-    const title = p.title.toLowerCase();
-    const category = (p.category || '').toLowerCase();
-    const attrs = attributeText(p).toLowerCase();
-    const desc = (p.description || '').toLowerCase();
-    const all = fieldText(p);
+  const byId = new Map();
+  for (const p of products) {
+    const kw = keywordScore(p, ctx);
+    byId.set(String(p._id), { product: p, score: kw, kw, sim: 0 });
+  }
 
-    let score = 0;
-    for (const t of tokens) {
-      if (title.includes(t)) score += W.title;
-      if (category.includes(t)) score += W.category;
-      if (attrs.includes(t)) score += W.attribute;
-      if (desc.includes(t)) score += W.description;
+  // Semantic candidates: merged in even when keywords missed entirely. The
+  // vector score only *ranks* — it qualifies a product on its own only at a
+  // very high similarity, otherwise noisy near-matches sneak through.
+  try {
+    const vectorHits = await vectorIndex.search(message, 15);
+    for (const { product: p, score: sim } of vectorHits) {
+      const id = String(p._id);
+      const boost = Math.round(sim * W.vector);
+      const existing = byId.get(id);
+      if (existing) {
+        existing.score += boost;
+        existing.sim = Math.max(existing.sim, sim);
+      } else {
+        const kw = keywordScore(p, ctx);
+        byId.set(id, { product: p, score: kw + boost, kw, sim });
+      }
     }
-    for (const term of terms) {
-      if (attrs.includes(term)) score += W.termAttribute;
-      else if (all.includes(term)) score += W.termAnywhere;
-    }
-    // Follow boost is a tiebreaker only — it must not create matches out of nothing.
-    if (score > 0 && followedSellers.has(String(p.seller?._id || p.seller))) score += W.follow;
-    if (p.stock <= 0) score += W.outOfStock;
-    return { product: p, score };
-  });
+  } catch {
+    // Embeddings unavailable (Ollama down / not generated yet) — keyword-only.
+  }
 
-  return scored.sort((a, b) => b.score - a.score).slice(0, 6);
+  return [...byId.values()].sort((a, b) => b.score - a.score).slice(0, 6);
 }
 
 function catalogBlock(matches) {
@@ -125,7 +155,11 @@ async function advisorStatus() {
 function selectShown(matches) {
   const inStock = matches.filter(({ product: p }) => p.stock > 0);
   const pool = inStock.length ? inStock : matches;
-  const strong = pool.filter(({ score }) => score >= pack.matchThreshold);
+  // Qualify on combined score, but require keyword evidence or a very strong
+  // semantic match — embeddings alone are too noisy to recommend by themselves.
+  const strong = pool.filter(
+    (m) => m.score >= pack.matchThreshold && ((m.kw ?? m.score) > 0 || (m.sim ?? 0) >= pack.semanticThreshold)
+  );
   return strong.slice(0, pack.maxProducts);
 }
 

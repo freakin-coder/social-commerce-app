@@ -8,6 +8,7 @@ const { validate } = require('../utils/validate');
 const { parseCursor, buildPage } = require('../utils/pagination');
 const { serializeProduct } = require('../services/serializers');
 const { releaseImages } = require('../services/storage');
+const vectorIndex = require('../services/vectorIndex');
 
 const router = express.Router();
 
@@ -53,6 +54,7 @@ router.post('/', requireAuth, validate(productSchema), async (req, res) => {
     seller: req.user._id,
   });
   await product.populate('seller', 'username displayName avatarUrl');
+  vectorIndex.embedProduct(product._id).catch(() => {});
   res.status(201).json({ product: serializeProduct(product) });
 });
 
@@ -73,6 +75,7 @@ router.patch('/:id', requireAuth, validate(productSchema.partial()), async (req,
   if (sent.ingredients !== undefined) product.ingredients = sent.ingredients.map((s) => String(s).toLowerCase());
   await product.save();
   await product.populate('seller', 'username displayName avatarUrl');
+  vectorIndex.embedProduct(product._id).catch(() => {});
   res.json({ product: serializeProduct(product) });
 });
 
@@ -81,6 +84,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
   if (!product.seller.equals(req.user._id)) throw new HttpError(403, 'You can only delete your own products');
   await product.deleteOne();
   await releaseImages(product.images);
+  vectorIndex.removeEntry(product._id);
   res.json({ ok: true });
 });
 

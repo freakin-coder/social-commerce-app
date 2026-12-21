@@ -13,6 +13,9 @@ const productSchema = new mongoose.Schema(
     // Beauty/advisor attributes used for personalised recommendations
     skinTypes: [{ type: String, lowercase: true, trim: true, maxlength: 30 }],
     ingredients: [{ type: String, lowercase: true, trim: true, maxlength: 60 }],
+    // Dense embedding for semantic retrieval (generated via Ollama, lazy-loaded
+    // into an in-memory vector index — see services/vectorIndex.js)
+    embedding: { type: [Number], default: undefined },
     // External/affiliate purchase link; checkout & orders are a future extension
     affiliateUrl: { type: String, maxlength: 500, default: '' },
     stock: { type: Number, min: 0, default: 0 },

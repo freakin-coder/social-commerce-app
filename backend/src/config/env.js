@@ -30,6 +30,7 @@ const env = {
     enabled: process.env.ADVISOR_ENABLED !== 'false',
     domain: process.env.ADVISOR_DOMAIN || 'beauty',
   },
+  embeddingModel: process.env.EMBEDDING_MODEL || 'nomic-embed-text',
 };
 
 env.isProd = env.nodeEnv === 'production';

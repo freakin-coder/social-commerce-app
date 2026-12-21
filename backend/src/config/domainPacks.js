@@ -33,8 +33,10 @@ const packs = {
       'oil control': ['mattifying', 'sebum'],
       sensitive: ['gentle', 'soothing', 'fragrance free'],
     },
-    weights: { title: 4, category: 3, attribute: 4, description: 1, termAttribute: 5, termAnywhere: 2, follow: 2, outOfStock: -2 },
+    weights: { title: 4, category: 3, attribute: 4, description: 1, termAttribute: 5, termAnywhere: 2, follow: 2, outOfStock: -2, vector: 8 },
     matchThreshold: 5,
+    // Cosine similarity at which a product qualifies with zero keyword evidence.
+    semanticThreshold: 0.7,
     maxProducts: 4,
     systemPrompt: `You are a friendly beauty and shopping advisor inside a social commerce app. You help customers find the right products.
 
