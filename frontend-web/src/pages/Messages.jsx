@@ -217,7 +217,7 @@ export default function Messages() {
   )
 
   return (
-    <div className="card -mx-4 flex h-[calc(100vh-7rem)] overflow-hidden md:mx-0 md:h-[calc(100vh-2rem)]">
+    <div className="card -mx-4 flex h-[calc(100vh-10.5rem)] overflow-hidden md:mx-0 md:h-[calc(100vh-2rem)]">
       <aside className={`w-full shrink-0 overflow-y-auto border-r border-stone-200 md:block md:w-80 ${conversationId ? 'hidden' : ''}`}>
         <h1 className="border-b border-stone-200 p-4 text-xl font-black">Messages</h1>
         <ConversationList conversations={conversations} activeId={conversationId} typingIn={typingIn} />
