@@ -7,7 +7,7 @@ const { HttpError } = require('../utils/httpError');
 const { validate } = require('../utils/validate');
 const { parseCursor, buildPage } = require('../utils/pagination');
 const { serializeProduct } = require('../services/serializers');
-const { deleteImage } = require('../services/storage');
+const { releaseImages } = require('../services/storage');
 
 const router = express.Router();
 
@@ -69,7 +69,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
   const product = await loadProduct(req.params.id);
   if (!product.seller.equals(req.user._id)) throw new HttpError(403, 'You can only delete your own products');
   await product.deleteOne();
-  product.images.forEach((i) => deleteImage(i.publicId));
+  await releaseImages(product.images);
   res.json({ ok: true });
 });
 

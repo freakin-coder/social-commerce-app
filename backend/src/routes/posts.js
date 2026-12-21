@@ -8,7 +8,7 @@ const { validate } = require('../utils/validate');
 const { parseCursor, buildPage } = require('../utils/pagination');
 const { serializePosts, serializeComment } = require('../services/serializers');
 const { notify } = require('../services/notify');
-const { deleteImage } = require('../services/storage');
+const { releaseImages } = require('../services/storage');
 
 const router = express.Router();
 
@@ -112,9 +112,10 @@ router.patch('/:id', requireAuth, validate(postUpdateSchema), async (req, res) =
     post.text = text;
     post.tags = extractTags(text);
   }
+  let removedImages = [];
   if (images !== undefined) {
     const keep = new Set(images.map((i) => i.publicId).filter(Boolean));
-    post.images.filter((i) => i.publicId && !keep.has(i.publicId)).forEach((i) => deleteImage(i.publicId));
+    removedImages = post.images.filter((i) => i.publicId && !keep.has(i.publicId)).map((i) => ({ url: i.url, publicId: i.publicId }));
     post.images = images;
   }
   if (category !== undefined) post.category = category.toLowerCase();
@@ -124,6 +125,7 @@ router.patch('/:id', requireAuth, validate(postUpdateSchema), async (req, res) =
   }
   if (!post.text.trim() && !post.images.length) throw new HttpError(400, 'A post needs text or at least one image');
   await post.save();
+  await releaseImages(removedImages);
   await respondWithPost(res, post._id, req.user._id);
 });
 
@@ -137,7 +139,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
     Comment.deleteMany({ post: post._id }),
     User.updateOne({ _id: req.user._id }, { $inc: { postsCount: -1 } }),
   ]);
-  post.images.forEach((i) => deleteImage(i.publicId));
+  await releaseImages(post.images);
   res.json({ ok: true });
 });
 

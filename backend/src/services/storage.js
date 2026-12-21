@@ -49,4 +49,19 @@ async function deleteImage(publicId) {
   }
 }
 
-module.exports = { uploadImage, deleteImage, UPLOAD_DIR };
+// Delete stored images that no post, product or avatar references anymore.
+// Image ids are client-supplied, so never delete one another document still uses.
+async function releaseImages(images = []) {
+  const { Post, Product, User } = require('../models');
+  for (const img of images) {
+    if (!img?.publicId) continue;
+    const used = await Promise.all([
+      Post.exists({ 'images.publicId': img.publicId }),
+      Product.exists({ 'images.publicId': img.publicId }),
+      img.url ? User.exists({ avatarUrl: img.url }) : null,
+    ]);
+    if (!used.some(Boolean)) await deleteImage(img.publicId);
+  }
+}
+
+module.exports = { uploadImage, deleteImage, releaseImages, UPLOAD_DIR };
