@@ -12,5 +12,10 @@ export function timeAgo(date) {
 
 export const clockTime = (date) => new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-export const formatPrice = (price, currency = 'USD') =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(price)
+export const formatPrice = (price, currency = 'USD') => {
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(price)
+  } catch {
+    return `${currency} ${Number(price).toFixed(2)}`
+  }
+}

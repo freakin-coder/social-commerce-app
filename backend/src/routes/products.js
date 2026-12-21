@@ -16,7 +16,7 @@ const productSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(120),
   description: z.string().max(4000).default(''),
   price: z.coerce.number().min(0, 'Price must be >= 0'),
-  currency: z.string().trim().length(3).default('USD'),
+  currency: z.string().trim().regex(/^[A-Za-z]{3}$/, 'Currency must be a 3-letter code like USD').toUpperCase().default('USD'),
   images: z.array(imageSchema).max(6).default([]),
   category: z.string().trim().max(40).default(''),
   affiliateUrl: z.union([z.string().trim().url('Affiliate link must be a URL').max(500), z.literal('')]).default(''),
