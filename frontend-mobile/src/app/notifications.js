@@ -1,4 +1,4 @@
-import { router } from 'expo-router'
+import { router, useIsFocused } from 'expo-router'
 import { useEffect } from 'react'
 import { FlatList, Pressable, Text, View } from 'react-native'
 import { Avatar, colors, EmptyState, Spinner, styles } from '../components/ui'
@@ -13,20 +13,21 @@ export default function Notifications() {
   const { socket, setUnreadNotifications } = useRealtime()
   const list = useInfiniteList((cursor) => api.notifications(cursor), [])
 
+  const focused = useIsFocused()
   useEffect(() => {
-    api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
-  }, [setUnreadNotifications])
+    if (focused) api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
+  }, [focused, setUnreadNotifications])
 
   const { setItems } = list
   useEffect(() => {
     if (!socket) return
     const onNew = (n) => {
       setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]))
-      api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
+      if (focused) api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
     }
     socket.on('notification:new', onNew)
     return () => socket.off('notification:new', onNew)
-  }, [socket, setItems, setUnreadNotifications])
+  }, [socket, setItems, setUnreadNotifications, focused])
 
   const open = (n) => {
     if (n.conversation) router.push(`/chat/${n.conversation}`)
