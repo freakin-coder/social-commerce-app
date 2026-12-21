@@ -48,6 +48,37 @@ router.delete('/threads/:id', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// Lightweight analytics for the client dashboard: conversation volume, top
+// customer queries and most-recommended products. This is the retention
+// feature — it shows catalog gaps (asked-for items you don't stock).
+router.get('/analytics', requireAuth, async (_req, res) => {
+  const [threads, messageCount, topQueries, topProducts] = await Promise.all([
+    AdvisorThread.countDocuments(),
+    AdvisorThread.aggregate([{ $unwind: '$messages' }, { $count: 'n' }]),
+    AdvisorThread.aggregate([
+      { $unwind: '$messages' },
+      { $match: { 'messages.role': 'user' } },
+      { $group: { _id: '$messages.content', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 10 },
+    ]),
+    AdvisorThread.aggregate([
+      { $unwind: '$messages' },
+      { $unwind: '$messages.products' },
+      { $group: { _id: '$messages.products.title', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 10 },
+    ]),
+  ]);
+  res.json({
+    domain: advisor.pack?.name,
+    threads,
+    messages: messageCount[0]?.n || 0,
+    topQueries: topQueries.map((q) => ({ query: q._id, count: q.count })),
+    topProducts: topProducts.map((p) => ({ title: p._id, count: p.count })),
+  });
+});
+
 router.post('/chat', requireAuth, validate(chatSchema), async (req, res) => {
   // History comes from the persisted thread when threadId is given, so the
   // server is the source of truth; client-sent history is only a fallback.

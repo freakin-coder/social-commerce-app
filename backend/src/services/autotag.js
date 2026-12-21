@@ -15,8 +15,8 @@ async function suggestAttributes(product, pack = getPack(env.ollama.domain)) {
   const prompt = `You are tagging a product catalog for a "${pack.name}" shopping advisor.
 For the product below, propose values for these fields: ${fields.join(', ')}.
 - Use lowercase terms. Pick the most specific 1-6 values per field; use an empty array if unsure.
-- For beauty: skinTypes are skin types this product suits (e.g. oily, dry, combination, sensitive, normal, all); ingredients are key actives.
-- Return ONLY a JSON object like {"${fields[0]}": ["..."], "${fields[1]}": ["..."]}. No prose.`;
+- Return ONLY a JSON object like {"${fields[0]}": ["..."], "${fields[1]}": ["..."]}. No prose.
+${pack.tagHint || ''}`;
 
   try {
     const res = await fetch(`${env.ollama.url}/api/chat`, {

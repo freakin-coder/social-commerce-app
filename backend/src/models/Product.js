@@ -10,9 +10,13 @@ const productSchema = new mongoose.Schema(
     currency: { type: String, default: 'USD', uppercase: true, maxlength: 3 },
     images: [{ url: { type: String, required: true }, publicId: String, _id: false }],
     category: { type: String, maxlength: 40, default: '' },
-    // Beauty/advisor attributes used for personalised recommendations
+    // Domain attributes used for personalised recommendations. Beauty packs
+    // use skinTypes/ingredients; other verticals use compatibility (fitment:
+    // vehicle years/makes/models, device models, sizes, …) and brand.
     skinTypes: [{ type: String, lowercase: true, trim: true, maxlength: 30 }],
     ingredients: [{ type: String, lowercase: true, trim: true, maxlength: 60 }],
+    compatibility: [{ type: String, lowercase: true, trim: true, maxlength: 80 }],
+    brand: { type: String, trim: true, maxlength: 60, default: '' },
     // Dense embedding for semantic retrieval (generated via Ollama, lazy-loaded
     // into an in-memory vector index — see services/vectorIndex.js)
     embedding: { type: [Number], default: undefined },

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import ProductCard from '../components/ProductCard'
-import { SparklesIcon, SendIcon, ChatIcon, PlusIcon, TrashIcon } from '../components/Icons'
+import { SparklesIcon, SendIcon, ChatIcon, PlusIcon, TrashIcon, ChartIcon } from '../components/Icons'
 import { Spinner, ErrorText } from '../components/ui'
 
 const SUGGESTIONS = [
@@ -37,6 +37,8 @@ export default function Advisor() {
   const [threadId, setThreadId] = useState(null)
   const [threads, setThreads] = useState([])
   const [showHistory, setShowHistory] = useState(false)
+  const [showInsights, setShowInsights] = useState(false)
+  const [insights, setInsights] = useState(null)
   const [loadingThread, setLoadingThread] = useState(false)
   const bottomRef = useRef(null)
 
@@ -129,11 +131,52 @@ export default function Advisor() {
         <button className="btn-ghost px-2" title="New chat" onClick={newChat}>
           <PlusIcon className="h-5 w-5" />
         </button>
+        <button
+          className="btn-ghost px-2"
+          title="Advisor insights"
+          onClick={() => {
+            setShowInsights((s) => !s)
+            if (!insights) api.advisorAnalytics().then(setInsights).catch(() => setInsights({ error: true }))
+          }}
+        >
+          <ChartIcon className="h-5 w-5" />
+        </button>
         <button className="btn-ghost relative px-2" title="Chat history" onClick={() => setShowHistory((s) => !s)}>
           <ChatIcon className="h-5 w-5" />
           {threads.length > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold text-white">{threads.length}</span>}
         </button>
       </div>
+
+      {showInsights && (
+        <div className="card mb-3 p-4 text-sm">
+          {!insights && <Spinner className="py-2" />}
+          {insights?.error && <p className="text-stone-500">Insights unavailable</p>}
+          {insights && !insights.error && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p className="mb-2 font-semibold">Usage ({insights.domain || 'beauty'} pack)</p>
+                <p className="text-stone-600">{insights.threads} conversations · {insights.messages} messages</p>
+                <p className="mt-2 font-semibold">Top customer queries</p>
+                <ul className="mt-1 space-y-1 text-stone-600">
+                  {(insights.topQueries || []).slice(0, 5).map((q) => (
+                    <li key={q.query} className="flex justify-between gap-2"><span className="truncate">{q.query}</span><span className="shrink-0 text-stone-400">×{q.count}</span></li>
+                  ))}
+                  {!insights.topQueries?.length && <li className="text-stone-400">No queries yet</li>}
+                </ul>
+              </div>
+              <div>
+                <p className="mb-2 font-semibold">Most recommended products</p>
+                <ul className="mt-1 space-y-1 text-stone-600">
+                  {(insights.topProducts || []).slice(0, 5).map((p) => (
+                    <li key={p.title} className="flex justify-between gap-2"><span className="truncate">{p.title}</span><span className="shrink-0 text-stone-400">×{p.count}</span></li>
+                  ))}
+                  {!insights.topProducts?.length && <li className="text-stone-400">No recommendations yet</li>}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {showHistory && (
         <div className="card absolute right-0 top-full z-20 max-h-80 w-72 overflow-y-auto p-2 shadow-lg">

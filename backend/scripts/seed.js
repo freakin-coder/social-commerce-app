@@ -21,10 +21,11 @@ async function main() {
     { username: 'threadsbyzoe', displayName: 'Zoe Threads', category: 'fashion', role: 'seller', bio: 'Vintage & handmade fashion. DM me for custom sizes.' },
     { username: 'chefkai', displayName: 'Chef Kai', category: 'food', role: 'creator', bio: 'Quick, healthy recipes for busy people 🍜' },
     { username: 'demo', displayName: 'Demo User', category: '', role: 'user', bio: 'Just here to discover cool stuff.' },
+    { username: 'partspro', displayName: 'PartsPro Auto', category: 'auto', role: 'seller', bio: 'OEM & aftermarket auto parts. Check fitment before ordering.' },
   ];
   const users = [];
   for (const p of people) users.push(await User.create({ ...p, email: `${p.username}@example.com`, password, avatarUrl: avatar(p.username) }));
-  const [mia, ryan, zoe, kai, demo] = users;
+  const [mia, ryan, zoe, kai, demo, parts] = users;
 
   const products = await Product.insertMany([
     { seller: mia._id, title: 'Velvet Matte Lipstick — Rosewood', price: 18, category: 'cosmetics', stock: 120, images: [img('lipstick')], description: 'Long-wear, transfer-proof matte lipstick.', affiliateUrl: 'https://example.com/shop/rosewood' },
@@ -44,6 +45,12 @@ async function main() {
     { seller: mia._id, title: 'AHA Brightening Peel Pads', price: 36, category: 'skincare', stock: 60, images: [img('peelpads')], description: 'Pre-soaked pads with glycolic acid for glow and pigmentation.', skinTypes: ['normal', 'combination', 'dry'], ingredients: ['glycolic acid', 'lactic acid', 'licorice root'] },
     { seller: mia._id, title: 'Mineral Matte Foundation', price: 27, category: 'cosmetics', stock: 95, images: [img('foundation')], description: 'Oil-free foundation with buildable coverage, no flashback.', skinTypes: ['oily', 'combination', 'acne prone'], ingredients: ['zinc oxide', 'talc-free', 'vitamin e'] },
     { seller: mia._id, title: 'Cream Blush Stick', price: 15, category: 'cosmetics', stock: 110, images: [img('blush')], description: 'Sheer cream blush that melts into skin for a natural flush.', skinTypes: ['all'], ingredients: ['jojoba oil', 'beeswax', 'vitamin e'] },
+    // Auto parts demo catalog (advisor domain pack: auto)
+    { seller: parts._id, title: 'Ceramic Brake Pad Set — Front', price: 89, category: 'brakes', stock: 30, images: [img('brakepads')], description: 'Low-dust ceramic pads with shims and hardware kit.', brand: 'StopTech', compatibility: ['2018-2023 honda accord', '2018-2023 toyota camry', 'universal sedan'], },
+    { seller: parts._id, title: 'Engine Air Filter — High Flow', price: 24, category: 'filters', stock: 120, images: [img('airfilter')], description: 'Washable high-flow panel filter, oiled or dry.', brand: 'K&N', compatibility: ['2015-2020 honda civic', '2015-2021 toyota corolla', 'universal compact'], },
+    { seller: parts._id, title: 'Serpentine Belt — 6PK2135', price: 19, category: 'belts', stock: 200, images: [img('serpentine')], description: 'EPDM multi-rib belt, pre-tensioned spec.', brand: 'Gates', compatibility: ['2007-2017 chevrolet silverado 1500', '2007-2013 gmc sierra 1500'], },
+    { seller: parts._id, title: 'LED Headlight Assembly — Driver', price: 139, category: 'lighting', stock: 25, images: [img('headlight')], description: 'DOT-compliant LED headlight unit, plug-and-play.', brand: 'DEPO', compatibility: ['2014-2019 honda fit', 'universal hatchback'], },
+    { seller: parts._id, title: 'Cabin Air Filter — Carbon', price: 16, category: 'filters', stock: 150, images: [img('cabinfilter')], description: 'Activated-carbon cabin filter, allergen reduction.', brand: 'FRAM', compatibility: ['universal', 'sedan', 'suv'], },
     { seller: ryan._id, title: '12-Week Strength Program (PDF)', price: 49, category: 'fitness', stock: 999, images: [img('barbell')], description: 'Progressive overload plan with video guides.' },
     { seller: zoe._id, title: 'Hand-dyed Linen Shirt', price: 64, category: 'fashion', stock: 8, images: [img('linen')], description: 'Naturally dyed linen, relaxed fit.' },
   ]);

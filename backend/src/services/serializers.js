@@ -28,6 +28,8 @@ function serializeProduct(p) {
     category: p.category,
     skinTypes: p.skinTypes || [],
     ingredients: p.ingredients || [],
+    compatibility: p.compatibility || [],
+    brand: p.brand || '',
     affiliateUrl: p.affiliateUrl,
     stock: p.stock,
     isActive: p.isActive,

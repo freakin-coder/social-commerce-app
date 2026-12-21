@@ -26,6 +26,8 @@ const productSchema = z.object({
   category: z.string().trim().max(40).default(''),
   skinTypes: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
   ingredients: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  compatibility: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  brand: z.string().trim().max(60).default(''),
   affiliateUrl: z.union([z.string().trim().url('Affiliate link must be a URL').max(500), z.literal('')]).default(''),
   stock: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
@@ -55,6 +57,7 @@ router.post('/', requireAuth, validate(productSchema), async (req, res) => {
     category: req.body.category.toLowerCase(),
     skinTypes: lower(req.body.skinTypes),
     ingredients: lower(req.body.ingredients),
+    compatibility: lower(req.body.compatibility),
     seller: req.user._id,
   });
   await product.populate('seller', 'username displayName avatarUrl');
@@ -110,6 +113,7 @@ router.post('/import', requireAuth, validate(importSchema), async (req, res) => 
         category: String(row.category || '').toLowerCase().slice(0, 40),
         affiliateUrl: String(row.affiliateurl || row.affiliate_url || '').slice(0, 500),
         stock: Math.max(0, parseInt(row.stock, 10) || 0),
+        brand: String(row.brand || '').slice(0, 60),
         ...attrs,
       });
       vectorIndex.embedProduct(product._id).catch(() => {});
@@ -137,6 +141,7 @@ router.patch('/:id', requireAuth, validate(productSchema.partial()), async (req,
   if (sent.category !== undefined) product.category = sent.category.toLowerCase();
   if (sent.skinTypes !== undefined) product.skinTypes = sent.skinTypes.map((s) => String(s).toLowerCase());
   if (sent.ingredients !== undefined) product.ingredients = sent.ingredients.map((s) => String(s).toLowerCase());
+  if (sent.compatibility !== undefined) product.compatibility = sent.compatibility.map((s) => String(s).toLowerCase());
   await product.save();
   await product.populate('seller', 'username displayName avatarUrl');
   vectorIndex.embedProduct(product._id).catch(() => {});

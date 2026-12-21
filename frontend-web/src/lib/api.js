@@ -96,4 +96,5 @@ export const api = {
   advisorThreads: () => request('/advisor/threads'),
   advisorThread: (id) => request(`/advisor/threads/${id}`),
   advisorDeleteThread: (id) => request(`/advisor/threads/${id}`, { method: 'DELETE' }),
+  advisorAnalytics: () => request('/advisor/analytics'),
 }

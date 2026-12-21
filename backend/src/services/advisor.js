@@ -20,31 +20,51 @@ function tokenize(text) {
   return [...new Set(String(text).toLowerCase().split(/[^a-z0-9+#]+/).filter((t) => t.length > 2 && !STOPWORDS.has(t)))];
 }
 
+// Word-boundary matching: "car" must not match "scars", "oil" must not match
+// inside unrelated words. Regexes are cached since catalogs are scanned often.
+const boundaryCache = new Map();
+function containsTerm(text, term) {
+  if (!term) return false;
+  let re = boundaryCache.get(term);
+  if (!re) {
+    re = new RegExp(`(^|[^a-z0-9])${String(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`);
+    boundaryCache.set(term, re);
+  }
+  return re.test(text);
+}
+
 function attributeText(p) {
-  return pack.attributeFields.map((f) => (p[f] || []).join(' ')).join(' ');
+  return pack.attributeFields
+    .map((f) => {
+      const v = p[f];
+      return Array.isArray(v) ? v.join(' ') : String(v || '');
+    })
+    .join(' ');
 }
 
 function fieldText(p) {
-  return [p.title, p.description, p.category, attributeText(p)].join(' ').toLowerCase();
+  return [p.title, p.description, p.category, p.brand, attributeText(p)].filter(Boolean).join(' ').toLowerCase();
 }
 
 function keywordScore(p, { tokens, terms, followedSellers }) {
   const title = p.title.toLowerCase();
   const category = (p.category || '').toLowerCase();
+  const brand = (p.brand || '').toLowerCase();
   const attrs = attributeText(p).toLowerCase();
   const desc = (p.description || '').toLowerCase();
   const all = fieldText(p);
 
   let score = 0;
   for (const t of tokens) {
-    if (title.includes(t)) score += W.title;
-    if (category.includes(t)) score += W.category;
-    if (attrs.includes(t)) score += W.attribute;
-    if (desc.includes(t)) score += W.description;
+    if (containsTerm(title, t)) score += W.title;
+    if (containsTerm(brand, t)) score += W.attribute;
+    if (containsTerm(category, t)) score += W.category;
+    if (containsTerm(attrs, t)) score += W.attribute;
+    if (containsTerm(desc, t)) score += W.description;
   }
   for (const term of terms) {
-    if (attrs.includes(term)) score += W.termAttribute;
-    else if (all.includes(term)) score += W.termAnywhere;
+    if (containsTerm(attrs, term)) score += W.termAttribute;
+    else if (containsTerm(all, term)) score += W.termAnywhere;
   }
   // Follow boost is a tiebreaker only — it must not create matches out of nothing.
   if (score > 0 && followedSellers.has(String(p.seller?._id || p.seller))) score += W.follow;
@@ -58,7 +78,7 @@ function keywordScore(p, { tokens, terms, followedSellers }) {
 async function matchProducts(userId, message) {
   const tokens = tokenize(message);
   const lower = String(message).toLowerCase();
-  const matched = pack.terms.filter((t) => lower.includes(t));
+  const matched = pack.terms.filter((t) => containsTerm(lower, t));
   const terms = [...new Set([...matched, ...matched.flatMap((t) => pack.synonyms?.[t] || [])])];
 
   const [products, follows] = await Promise.all([
