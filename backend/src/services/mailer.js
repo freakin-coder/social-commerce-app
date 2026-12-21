@@ -14,7 +14,8 @@ if (env.smtp.host) {
 // Sends mail via SMTP when configured; otherwise logs it (useful for local dev).
 async function sendMail({ to, subject, text, html }) {
   if (!transporter) {
-    if (!env.isTest) console.log(`\n[mailer] SMTP not configured. Email to ${to}\nSubject: ${subject}\n${text}\n`);
+    if (env.isProd) console.warn(`[mailer] SMTP not configured; email "${subject}" to ${to} was not sent`);
+    else if (!env.isTest) console.log(`\n[mailer] SMTP not configured. Email to ${to}\nSubject: ${subject}\n${text}\n`);
     return { logged: true };
   }
   return transporter.sendMail({ from: env.smtp.from, to, subject, text, html });
