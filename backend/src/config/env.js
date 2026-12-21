@@ -7,6 +7,8 @@ const env = {
   jwtSecret: process.env.JWT_SECRET || 'dev-insecure-secret-change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  // Express "trust proxy" setting: number of proxy hops in front of the API (0 = clients connect directly)
+  trustProxy: Number(process.env.TRUST_PROXY || 0),
   corsOrigins: (process.env.CORS_ORIGINS || '*').split(',').map((s) => s.trim()),
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,

@@ -9,7 +9,7 @@ const { notFound, errorHandler } = require('./middleware/error');
 
 function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.trustProxy);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: env.corsOrigins.includes('*') ? true : env.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
