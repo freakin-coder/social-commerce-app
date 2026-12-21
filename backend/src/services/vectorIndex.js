@@ -58,16 +58,15 @@ async function search(queryText, k = 15) {
 // Generate + store an embedding for a product doc (fire-and-forget safe).
 async function embedProduct(productId) {
   const p = await Product.findById(productId);
-  if (!p || !p.isActive) return;
+  if (!p || !p.isActive) {
+    removeEntry(productId);
+    return;
+  }
   const vec = await embed(productText(p));
   await Product.updateOne({ _id: p._id }, { $set: { embedding: vec } });
-  if (entries?.has(String(p._id))) entries.get(String(p._id)).vec = Float32Array.from(vec);
-}
-
-function upsertEntry(product) {
-  // Called after embedProduct stored the vector; refresh the cached doc too.
-  if (entries?.has(String(product._id)) && product.embedding?.length) {
-    entries.get(String(product._id)).vec = Float32Array.from(product.embedding);
+  if (entries) {
+    const lean = await Product.findById(p._id).populate('seller', 'username displayName avatarUrl').lean();
+    entries.set(String(p._id), { vec: Float32Array.from(vec), product: lean });
   }
 }
 
@@ -80,4 +79,4 @@ function invalidate() {
   entries = null;
 }
 
-module.exports = { search, embedProduct, upsertEntry, removeEntry, invalidate, ensureLoaded };
+module.exports = { search, embedProduct, removeEntry, invalidate, ensureLoaded };

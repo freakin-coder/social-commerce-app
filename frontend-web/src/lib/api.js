@@ -89,6 +89,7 @@ export const api = {
   createProduct: (data) => request('/products', { method: 'POST', body: data }),
   updateProduct: (id, data) => request(`/products/${id}`, { method: 'PATCH', body: data }),
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
+  importProducts: (body) => request('/products/import', { method: 'POST', body }),
   // ai advisor
   advisorStatus: () => request('/advisor/status'),
   advisorChat: (message, threadId) => request('/advisor/chat', { method: 'POST', body: { message, threadId } }),
