@@ -68,8 +68,8 @@ function initSocket(httpServer) {
     socket.on('typing:start', relayTyping(true));
     socket.on('typing:stop', relayTyping(false));
 
-    socket.on('presence:query', (payload = {}, ack) => {
-      const ids = Array.isArray(payload.userIds) ? payload.userIds.slice(0, 200) : [];
+    socket.on('presence:query', (payload, ack) => {
+      const ids = Array.isArray(payload?.userIds) ? payload.userIds.filter((id) => typeof id === 'string').slice(0, 200) : [];
       if (typeof ack === 'function') ack(Object.fromEntries(ids.map((id) => [id, realtime.isOnline(id)])));
     });
 
