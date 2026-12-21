@@ -13,7 +13,7 @@ Auth legend: 🔒 required · 🔓 optional (adds viewer-specific fields such as
 | POST | `/auth/login` | — | `{ identifier, password }` (email or username) | `{ token, user }` |
 | POST | `/auth/logout` | 🔒 | — | `{ ok }` (client discards the token) |
 | GET | `/auth/me` | 🔒 | — | `{ user }` |
-| POST | `/auth/forgot-password` | — | `{ email }` | `{ ok, message, devResetToken? }` (token only outside production) |
+| POST | `/auth/forgot-password` | — | `{ email }` | `{ ok, message, devResetToken? }` (token only outside production when SMTP is not configured) |
 | POST | `/auth/reset-password` | — | `{ token, password }` | `{ token, user }` |
 | POST | `/auth/change-password` | 🔒 | `{ currentPassword, newPassword }` | `{ ok }` |
 

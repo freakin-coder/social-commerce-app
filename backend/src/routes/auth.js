@@ -6,7 +6,7 @@ const { User } = require('../models');
 const { signToken, requireAuth } = require('../middleware/auth');
 const { HttpError } = require('../utils/httpError');
 const { validate } = require('../utils/validate');
-const { sendMail } = require('../services/mailer');
+const { sendMail, isConfigured: mailerConfigured } = require('../services/mailer');
 const { serializeUser } = require('../services/serializers');
 
 const router = express.Router();
@@ -68,8 +68,8 @@ router.post('/forgot-password', validate(z.object({ email: z.string().trim().toL
       subject: 'Reset your password',
       text: `Use this link to reset your password (valid for 1 hour):\n${link}\n\nOr paste this code in the app: ${token}`,
     });
-    // Convenience for local development & tests only.
-    if (!env.isProd) response.devResetToken = token;
+    // Convenience for local development & tests only, when no email can be delivered.
+    if (!env.isProd && !mailerConfigured()) response.devResetToken = token;
   }
   res.json(response);
 });
