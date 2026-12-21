@@ -36,15 +36,18 @@ async function sendMessage({ conversationId, sender, text = '', imageUrl = '' })
   const message = await Message.create({ conversation: conv._id, sender: sender._id, text, imageUrl });
   const recipient = conv.participants.find((p) => !p.equals(sender._id));
 
-  conv.lastMessage = { text: text || '📷 Photo', sender: sender._id, createdAt: message.createdAt };
-  conv.lastMessageAt = message.createdAt;
-  conv.unread.set(String(recipient), (conv.unread.get(String(recipient)) || 0) + 1);
-  await conv.save();
-  await conv.populate('participants', PARTICIPANT_FIELDS);
+  const updated = await Conversation.findByIdAndUpdate(
+    conv._id,
+    {
+      $set: { lastMessage: { text: text || '📷 Photo', sender: sender._id, createdAt: message.createdAt }, lastMessageAt: message.createdAt },
+      $inc: { [`unread.${recipient}`]: 1 },
+    },
+    { new: true }
+  ).populate('participants', PARTICIPANT_FIELDS);
 
   const payload = serializeMessage(message);
-  for (const p of conv.participants) {
-    emitToUser(p._id, 'message:new', { message: payload, conversation: serializeConversation(conv, p._id) });
+  for (const p of updated.participants) {
+    emitToUser(p._id, 'message:new', { message: payload, conversation: serializeConversation(updated, p._id) });
   }
   await notify({ recipient, actor: sender, type: 'message', conversation: conv._id, text: text || 'Sent a photo' });
   return payload;
@@ -54,8 +57,7 @@ async function markRead(conversationId, userId) {
   const conv = await loadConversationFor(conversationId, userId);
   const now = new Date();
   await Message.updateMany({ conversation: conv._id, sender: { $ne: userId }, readAt: null }, { $set: { readAt: now } });
-  conv.unread.set(String(userId), 0);
-  await conv.save();
+  await Conversation.updateOne({ _id: conv._id }, { $set: { [`unread.${userId}`]: 0 } });
   const other = conv.participants.find((p) => !p.equals(userId));
   emitToUser(other, 'message:read', { conversationId: String(conv._id), readerId: String(userId), readAt: now });
   return { ok: true, readAt: now };
