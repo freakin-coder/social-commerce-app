@@ -19,6 +19,8 @@ const productSchema = z.object({
   currency: z.string().trim().regex(/^[A-Za-z]{3}$/, 'Currency must be a 3-letter code like USD').toUpperCase().default('USD'),
   images: z.array(imageSchema).max(6).default([]),
   category: z.string().trim().max(40).default(''),
+  skinTypes: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
+  ingredients: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
   affiliateUrl: z.union([z.string().trim().url('Affiliate link must be a URL').max(500), z.literal('')]).default(''),
   stock: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
@@ -42,7 +44,14 @@ router.get('/', optionalAuth, async (req, res) => {
 });
 
 router.post('/', requireAuth, validate(productSchema), async (req, res) => {
-  const product = await Product.create({ ...req.body, category: req.body.category.toLowerCase(), seller: req.user._id });
+  const lower = (arr = []) => arr.map((s) => String(s).toLowerCase());
+  const product = await Product.create({
+    ...req.body,
+    category: req.body.category.toLowerCase(),
+    skinTypes: lower(req.body.skinTypes),
+    ingredients: lower(req.body.ingredients),
+    seller: req.user._id,
+  });
   await product.populate('seller', 'username displayName avatarUrl');
   res.status(201).json({ product: serializeProduct(product) });
 });
@@ -60,6 +69,8 @@ router.patch('/:id', requireAuth, validate(productSchema.partial()), async (req,
   const sent = Object.fromEntries(Object.entries(req.body).filter(([k]) => k in (req.rawBody || {})));
   Object.assign(product, sent);
   if (sent.category !== undefined) product.category = sent.category.toLowerCase();
+  if (sent.skinTypes !== undefined) product.skinTypes = sent.skinTypes.map((s) => String(s).toLowerCase());
+  if (sent.ingredients !== undefined) product.ingredients = sent.ingredients.map((s) => String(s).toLowerCase());
   await product.save();
   await product.populate('seller', 'username displayName avatarUrl');
   res.json({ product: serializeProduct(product) });

@@ -26,6 +26,7 @@ function createApp() {
   app.use('/api/chat', require('./routes/chat'));
   app.use('/api/notifications', require('./routes/notifications'));
   app.use('/api/products', require('./routes/products'));
+  app.use('/api/advisor', require('./routes/advisor'));
   app.use('/api/uploads', require('./routes/uploads'));
 
   app.use(notFound);

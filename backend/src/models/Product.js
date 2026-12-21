@@ -10,6 +10,9 @@ const productSchema = new mongoose.Schema(
     currency: { type: String, default: 'USD', uppercase: true, maxlength: 3 },
     images: [{ url: { type: String, required: true }, publicId: String, _id: false }],
     category: { type: String, maxlength: 40, default: '' },
+    // Beauty/advisor attributes used for personalised recommendations
+    skinTypes: [{ type: String, lowercase: true, trim: true, maxlength: 30 }],
+    ingredients: [{ type: String, lowercase: true, trim: true, maxlength: 60 }],
     // External/affiliate purchase link; checkout & orders are a future extension
     affiliateUrl: { type: String, maxlength: 500, default: '' },
     stock: { type: Number, min: 0, default: 0 },

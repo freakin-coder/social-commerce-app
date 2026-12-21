@@ -16,7 +16,8 @@ A full-stack platform where creators and sellers (beauty, fitness, fashion, food
 - **Posts** — text + up to 4 images, `#hashtags`, category, product tags, edit/delete, infinite-scroll feed (For you / Following / category / hashtag), likes, comments, saves.
 - **Chat** — one-to-one conversations over Socket.io with typing indicator, online/offline presence, timestamps, read receipts ("Seen") and unread badges; REST fallback.
 - **Notifications** — likes, comments, new followers and messages, pushed live and listed with unread counts.
-- **Commerce layer** — products with price, stock, images, category and affiliate/buy link; creator shops on profiles; product tags on posts; "Message seller". Orders/checkout are a planned extension (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **Commerce layer** — products with price, stock, images, category, skin-type/ingredient attributes and affiliate/buy link; creator shops on profiles; product tags on posts; "Message seller". Orders/checkout are a planned extension (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- **AI advisor** — a beauty/shopping assistant (`/advisor`) powered by a local SLM via Ollama (`OLLAMA_URL`, `OLLAMA_MODEL`, default `qwen2.5:3b`). It retrieves matching products from the live catalog (skin type, ingredients, seller follows, stock) and explains them in a consultant voice. If Ollama is unreachable it falls back to plain catalog matches; set `ADVISOR_ENABLED=false` to disable.
 
 ## Run locally
 

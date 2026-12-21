@@ -19,7 +19,7 @@
 | `middleware/` | `requireAuth` / `optionalAuth` (JWT), Zod `validate`, Multer image upload (8 MB, 4 files), error handler. |
 | `models/` | Mongoose schemas — see [DATABASE.md](DATABASE.md). |
 | `routes/` | `auth`, `users`, `posts`, `chat`, `notifications`, `products`, `uploads`. |
-| `services/` | `storage` (Cloudinary ↔ disk), `mailer`, `chat` (send/read logic shared by REST + socket), `notify`, `realtime` (presence map + `emitToUser`), `serializers`. |
+| `services/` | `storage` (Cloudinary ↔ disk), `mailer`, `chat` (send/read logic shared by REST + socket), `notify`, `realtime` (presence map + `emitToUser`), `serializers`, `advisor` (catalog matching + Ollama SLM chat). |
 | `socket/` | Socket.io server: JWT handshake, per-user rooms, chat/typing/presence events. |
 
 Key decisions:

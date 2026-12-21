@@ -26,6 +26,8 @@ function serializeProduct(p) {
     currency: p.currency,
     images: p.images,
     category: p.category,
+    skinTypes: p.skinTypes || [],
+    ingredients: p.ingredients || [],
     affiliateUrl: p.affiliateUrl,
     stock: p.stock,
     isActive: p.isActive,

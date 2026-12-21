@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useRealtime } from '../context/RealtimeContext'
-import { BagIcon, BellIcon, BookmarkIcon, ChatIcon, HomeIcon, LogoutIcon, PlusIcon, SearchIcon, UserIcon } from './Icons'
+import { BagIcon, BellIcon, BookmarkIcon, ChatIcon, HomeIcon, LogoutIcon, PlusIcon, SearchIcon, SparklesIcon, UserIcon } from './Icons'
 import { Avatar } from './ui'
 import PostComposer from './PostComposer'
 
@@ -41,6 +41,7 @@ export default function Layout() {
     { to: '/', label: 'Home', icon: HomeIcon, end: true },
     { to: '/explore', label: 'Explore', icon: SearchIcon },
     { to: '/shop', label: 'Shop', icon: BagIcon },
+    { to: '/advisor', label: 'Advisor', icon: SparklesIcon },
     { to: '/messages', label: 'Messages', icon: ChatIcon, badge: unreadMessages },
     { to: '/notifications', label: 'Notifications', icon: BellIcon, badge: unreadNotifications },
     { to: '/saved', label: 'Saved', icon: BookmarkIcon },
@@ -98,7 +99,7 @@ export default function Layout() {
           <Link to="/" className="mr-auto flex items-center gap-2 text-xl font-black tracking-tight">
             <img src="/favicon.svg" alt="" className="h-7 w-7" /> Vibe
           </Link>
-          {[nav[2], nav[4], nav[5]].map((item) => (
+          {[nav[2], nav[3], nav[5], nav[6]].map((item) => (
             <NavLink key={item.label} to={item.to} aria-label={item.label} className={({ isActive }) => `relative p-2 ${isActive ? 'text-brand-600' : 'text-stone-600'}`}>
               <item.icon className="h-6 w-6" />
               <Badge count={item.badge} />
@@ -120,7 +121,7 @@ export default function Layout() {
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-stone-200 bg-white py-2 md:hidden">
-        {[nav[0], nav[1], null, nav[3], nav[6]].map((item) =>
+        {[nav[0], nav[1], null, nav[4], nav[7]].map((item) =>
           item ? (
             <NavLink key={item.label} to={item.to} end={item.end} className={({ isActive }) => `relative p-2 ${isActive ? 'text-brand-600' : 'text-stone-600'}`}>
               <item.icon className="h-6 w-6" />

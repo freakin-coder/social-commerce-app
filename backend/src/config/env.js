@@ -23,6 +23,12 @@ const env = {
     pass: process.env.SMTP_PASS,
     from: process.env.MAIL_FROM || 'Social Commerce <no-reply@example.com>',
   },
+  // Local SLM (Ollama) powering the AI beauty/product advisor
+  ollama: {
+    url: (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, ''),
+    model: process.env.OLLAMA_MODEL || 'qwen2.5:3b',
+    enabled: process.env.ADVISOR_ENABLED !== 'false',
+  },
 };
 
 env.isProd = env.nodeEnv === 'production';

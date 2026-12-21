@@ -12,6 +12,7 @@ import Notifications from './pages/Notifications'
 import Saved from './pages/Saved'
 import Shop from './pages/Shop'
 import ProductDetail from './pages/ProductDetail'
+import Advisor from './pages/Advisor'
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth()
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="saved" element={<Saved />} />
         <Route path="shop" element={<Shop />} />
         <Route path="products/:id" element={<ProductDetail />} />
+        <Route path="advisor" element={<Advisor />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
