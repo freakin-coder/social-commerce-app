@@ -93,6 +93,28 @@ export default function Layout() {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 pb-24 pt-4 md:px-8 md:pb-8">
+        {/* Mobile top bar: destinations the bottom bar has no room for */}
+        <header className="sticky top-0 z-30 -mx-4 -mt-4 mb-4 flex items-center gap-1 border-b border-stone-200 bg-white/95 px-4 py-2 backdrop-blur md:hidden">
+          <Link to="/" className="mr-auto flex items-center gap-2 text-xl font-black tracking-tight">
+            <img src="/favicon.svg" alt="" className="h-7 w-7" /> Vibe
+          </Link>
+          {[nav[2], nav[4], nav[5]].map((item) => (
+            <NavLink key={item.label} to={item.to} aria-label={item.label} className={({ isActive }) => `relative p-2 ${isActive ? 'text-brand-600' : 'text-stone-600'}`}>
+              <item.icon className="h-6 w-6" />
+              <Badge count={item.badge} />
+            </NavLink>
+          ))}
+          <button
+            className="p-2 text-stone-600"
+            aria-label="Log out"
+            onClick={() => {
+              logout()
+              navigate('/login')
+            }}
+          >
+            <LogoutIcon className="h-6 w-6" />
+          </button>
+        </header>
         <Outlet />
       </main>
 
