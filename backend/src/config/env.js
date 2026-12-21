@@ -27,8 +27,9 @@ env.isProd = env.nodeEnv === 'production';
 env.isTest = env.nodeEnv === 'test';
 env.useCloudinary = Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
 
-if (env.isProd && env.jwtSecret === 'dev-insecure-secret-change-me') {
-  throw new Error('JWT_SECRET must be set in production');
+const PLACEHOLDER_SECRETS = ['dev-insecure-secret-change-me', 'change-me-to-a-long-random-string'];
+if (env.isProd && (PLACEHOLDER_SECRETS.includes(env.jwtSecret) || env.jwtSecret.length < 32)) {
+  throw new Error('JWT_SECRET must be set to a random string of at least 32 characters in production');
 }
 
 module.exports = env;
