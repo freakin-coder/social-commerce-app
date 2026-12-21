@@ -58,6 +58,13 @@ describe('auth', () => {
     expect(bad.status).toBe(401);
   });
 
+  test('reserves usernames that collide with /api/users routes', async () => {
+    const res = await api.post('/api/auth/signup').send({ email: 'o@test.com', username: 'online', password: 'secret123' });
+    expect(res.status).toBe(400);
+    const rename = await api.patch('/api/users/me').set(alice.auth).send({ username: 'me' });
+    expect(rename.status).toBe(400);
+  });
+
   test('login by username or email and /me', async () => {
     const byName = await api.post('/api/auth/login').send({ identifier: 'alice', password: 'secret123' });
     expect(byName.status).toBe(200);
@@ -192,6 +199,18 @@ describe('uploads, posts, likes, comments, saves', () => {
     expect((await api.get('/api/users/bob/posts')).body.items).toHaveLength(5);
   });
 
+  test('deleting a post keeps images another post still references', async () => {
+    const up = await api.post('/api/uploads').set(alice.auth).attach('images', PNG_1PX, { filename: 'b.png', contentType: 'image/png' });
+    const image = up.body.items[0];
+    const mine = await api.post('/api/posts').set(alice.auth).send({ text: 'shared pic', images: [image] });
+    const copy = await api.post('/api/posts').set(bob.auth).send({ text: 'copied pic', images: [image] });
+    await api.delete(`/api/posts/${copy.body.post.id}`).set(bob.auth).expect(200);
+    await api.get(image.url).expect(200);
+    await api.delete(`/api/posts/${mine.body.post.id}`).set(alice.auth).expect(200);
+    await new Promise((r) => setTimeout(r, 50));
+    await api.get(image.url).expect(404);
+  });
+
   test('delete post removes it', async () => {
     await api.delete(`/api/posts/${postId}`).set(bob.auth).expect(403);
     await api.delete(`/api/posts/${postId}`).set(alice.auth).expect(200);
@@ -207,6 +226,8 @@ describe('commerce layer', () => {
     const id = res.body.product.id;
     const bad = await api.post('/api/products').set(alice.auth).send({ title: 'x', price: -1 });
     expect(bad.status).toBe(400);
+    const badCurrency = await api.post('/api/products').set(alice.auth).send({ title: 'x', price: 1, currency: '123' });
+    expect(badCurrency.status).toBe(400);
     const patch = await api.patch(`/api/products/${id}`).set(alice.auth).send({ price: 24 });
     expect(patch.body.product).toMatchObject({ price: 24, title: 'Velvet Lipstick', category: 'cosmetics' });
     await api.patch(`/api/products/${id}`).set(bob.auth).send({ price: 1 }).expect(403);
@@ -272,6 +293,15 @@ describe('real-time chat', () => {
     sb.disconnect();
     expect((await offline).lastSeenAt).toBeTruthy();
     sa.disconnect();
+  });
+
+  test('malformed presence:query payloads do not crash the server', async () => {
+    const s = await connect(alice.token);
+    const ack = await new Promise((r) => s.emit('presence:query', null, r));
+    expect(ack).toEqual({});
+    const health = await api.get('/api/health');
+    expect(health.status).toBe(200);
+    s.disconnect();
   });
 
   test('rejects socket without valid token', async () => {
