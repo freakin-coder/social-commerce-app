@@ -91,5 +91,8 @@ export const api = {
   deleteProduct: (id) => request(`/products/${id}`, { method: 'DELETE' }),
   // ai advisor
   advisorStatus: () => request('/advisor/status'),
-  advisorChat: (message, history) => request('/advisor/chat', { method: 'POST', body: { message, history } }),
+  advisorChat: (message, threadId) => request('/advisor/chat', { method: 'POST', body: { message, threadId } }),
+  advisorThreads: () => request('/advisor/threads'),
+  advisorThread: (id) => request(`/advisor/threads/${id}`),
+  advisorDeleteThread: (id) => request(`/advisor/threads/${id}`, { method: 'DELETE' }),
 }

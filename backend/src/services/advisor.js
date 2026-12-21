@@ -1,32 +1,30 @@
 const env = require('../config/env');
+const { getPack } = require('../config/domainPacks');
 const { Product, Follow } = require('../models');
 const { serializeProduct } = require('./serializers');
 
-// AI beauty/product advisor: keyword-scored catalog retrieval (RAG-lite) + a
-// local SLM (Ollama) that explains the matches in a beauty-consultant voice.
-// The catalog is injected per request, so recommendations always reflect the
-// live product data — no retraining needed when a brand's catalog changes.
+// AI product advisor: keyword-scored catalog retrieval (RAG-lite) + a local
+// SLM (Ollama) that explains the matches in the domain's consultant voice.
+// Domain-specific vocabulary, attributes, weights and persona live in
+// config/domainPacks.js — adding a vertical is a config change, not a rewrite.
+
+const pack = getPack(env.ollama.domain);
+const W = pack.weights;
 
 const STOPWORDS = new Set(
-  ('the a an and or for to of in on with my me i is are was were be been do does did have has had what which who how why when where can could should would will please want need like get give some any best good top recommend recommendation advice help tell about use using used skin care product products').split(' ')
+  ('the a an and or for to of in on with my me i is are was were be been do does did have has had what which who how why when where can could should would will please want need like get give some any best good top recommend recommendation suggested suggest advice help tell about use using used skin care product products').split(' ')
 );
-
-// Beauty vocabulary: helps match user phrasing ("my skin is oily", "acne marks")
-// to structured product attributes even when exact words differ.
-const BEAUTY_TERMS = [
-  'oily', 'dry', 'combination', 'sensitive', 'normal', 'acne', 'blemish', 'pimple',
-  'pigmentation', 'dark spots', 'wrinkles', 'fine lines', 'aging', 'anti aging', 'anti-aging',
-  'dull', 'glow', 'hydration', 'hydrating', 'moisture', 'spf', 'sunscreen', 'sunblock',
-  'vitamin c', 'niacinamide', 'salicylic', 'glycolic', 'retinol', 'hyaluronic', 'ceramide',
-  'fragrance free', 'vegan', 'cruelty free', 'organic', 'matte', 'dewy',
-];
 
 function tokenize(text) {
   return [...new Set(String(text).toLowerCase().split(/[^a-z0-9+#]+/).filter((t) => t.length > 2 && !STOPWORDS.has(t)))];
 }
 
+function attributeText(p) {
+  return pack.attributeFields.map((f) => (p[f] || []).join(' ')).join(' ');
+}
+
 function fieldText(p) {
-  return [p.title, p.description, p.category, ...(p.skinTypes || []), ...(p.ingredients || [])].join(' ').toLowerCase();
+  return [p.title, p.description, p.category, attributeText(p)].join(' ').toLowerCase();
 }
 
 // Score active products against the user's message. Deterministic and cheap;
@@ -34,7 +32,8 @@ function fieldText(p) {
 async function matchProducts(userId, message) {
   const tokens = tokenize(message);
   const lower = String(message).toLowerCase();
-  const terms = BEAUTY_TERMS.filter((t) => lower.includes(t));
+  const matched = pack.terms.filter((t) => lower.includes(t));
+  const terms = [...new Set([...matched, ...matched.flatMap((t) => pack.synonyms?.[t] || [])])];
 
   const [products, follows] = await Promise.all([
     Product.find({ isActive: true }).limit(300).populate('seller', 'username displayName avatarUrl'),
@@ -45,27 +44,24 @@ async function matchProducts(userId, message) {
   const scored = products.map((p) => {
     const title = p.title.toLowerCase();
     const category = (p.category || '').toLowerCase();
-    const skinTypes = (p.skinTypes || []).join(' ');
-    const ingredients = (p.ingredients || []).join(' ');
+    const attrs = attributeText(p).toLowerCase();
     const desc = (p.description || '').toLowerCase();
     const all = fieldText(p);
 
     let score = 0;
     for (const t of tokens) {
-      if (title.includes(t)) score += 4;
-      if (category.includes(t)) score += 3;
-      if (skinTypes.includes(t)) score += 4;
-      if (ingredients.includes(t)) score += 3;
-      if (desc.includes(t)) score += 1;
+      if (title.includes(t)) score += W.title;
+      if (category.includes(t)) score += W.category;
+      if (attrs.includes(t)) score += W.attribute;
+      if (desc.includes(t)) score += W.description;
     }
     for (const term of terms) {
-      if (skinTypes.includes(term)) score += 6;
-      else if (ingredients.includes(term)) score += 5;
-      else if (all.includes(term)) score += 2;
+      if (attrs.includes(term)) score += W.termAttribute;
+      else if (all.includes(term)) score += W.termAnywhere;
     }
     // Follow boost is a tiebreaker only — it must not create matches out of nothing.
-    if (score > 0 && followedSellers.has(String(p.seller?._id || p.seller))) score += 2;
-    if (p.stock <= 0) score -= 2;
+    if (score > 0 && followedSellers.has(String(p.seller?._id || p.seller))) score += W.follow;
+    if (p.stock <= 0) score += W.outOfStock;
     return { product: p, score };
   });
 
@@ -75,28 +71,18 @@ async function matchProducts(userId, message) {
 function catalogBlock(matches) {
   if (!matches.length) return '(no products in the catalog match this request)';
   return matches
-    .map(({ product: p, score }) => {
+    .map(({ product: p }) => {
       const seller = p.seller?.username ? ` by @${p.seller.username}` : '';
       const meta = [
         p.category && `category: ${p.category}`,
-        p.skinTypes?.length && `skin types: ${p.skinTypes.join(', ')}`,
-        p.ingredients?.length && `ingredients: ${p.ingredients.join(', ')}`,
+        ...pack.attributeFields.filter((f) => p[f]?.length).map((f) => `${f}: ${p[f].join(', ')}`),
         p.stock <= 0 && 'OUT OF STOCK',
       ].filter(Boolean).join(' | ');
       const desc = (p.description || '').replace(/\s+/g, ' ').slice(0, 160);
-      return `- id:${p._id} | ${p.title}${seller} | ${p.price} ${p.currency} | ${meta}${desc ? ` | ${desc}` : ''}`;
+      return `- ${p.title}${seller} | ${p.price} ${p.currency} | ${meta}${desc ? ` | ${desc}` : ''}`;
     })
     .join('\n');
 }
-
-const SYSTEM_PROMPT = `You are a friendly beauty and shopping advisor inside a social commerce app. You help customers find the right products.
-
-Rules:
-- Recommend ONLY products from the catalog provided in each message, by their exact titles. Never invent products, prices, or claims.
-- Match products to the customer's stated skin type, concerns, and preferences. If they haven't shared skin type or concerns yet, ask ONE short clarifying question, but still suggest your best catalog matches.
-- Keep replies short (under ~120 words), warm and confident, like a real beauty consultant. Mention product names and briefly why they fit (ingredient or skin-type reason).
-- If nothing in the catalog fits, say so honestly and suggest what info would help.
-- Do not give medical advice; for conditions like severe acne or rashes, suggest a dermatologist.`;
 
 async function ollamaChat(messages) {
   const res = await fetch(`${env.ollama.url}/api/chat`, {
@@ -116,27 +102,36 @@ async function ollamaChat(messages) {
 }
 
 async function advisorStatus() {
-  if (!env.ollama.enabled) return { enabled: false, model: env.ollama.model, reachable: false };
+  if (!env.ollama.enabled) return { enabled: false, model: env.ollama.model, domain: pack.name, reachable: false };
   try {
     const res = await fetch(`${env.ollama.url}/api/tags`, { signal: AbortSignal.timeout(4000) });
     const data = res.ok ? await res.json() : {};
     const models = (data.models || []).map((m) => m.name);
-    return { enabled: true, model: env.ollama.model, reachable: true, modelAvailable: models.includes(env.ollama.model) || models.includes(env.ollama.model.split(':')[0]), models };
+    return {
+      enabled: true,
+      model: env.ollama.model,
+      domain: pack.name,
+      reachable: true,
+      modelAvailable: models.includes(env.ollama.model) || models.includes(env.ollama.model.split(':')[0]),
+      models,
+    };
   } catch {
-    return { enabled: true, model: env.ollama.model, reachable: false, modelAvailable: false };
+    return { enabled: true, model: env.ollama.model, domain: pack.name, reachable: false, modelAvailable: false };
   }
+}
+
+// Pick which matches reach the prompt/UI: in-stock preferred, then only items
+// clearing the pack's relevance threshold. Exported for the eval harness.
+function selectShown(matches) {
+  const inStock = matches.filter(({ product: p }) => p.stock > 0);
+  const pool = inStock.length ? inStock : matches;
+  const strong = pool.filter(({ score }) => score >= pack.matchThreshold);
+  return strong.slice(0, pack.maxProducts);
 }
 
 async function chat({ message, history = [], userId }) {
   const matches = await matchProducts(userId, message);
-  // Prefer in-stock items; only fall back to out-of-stock when nothing else matches.
-  const inStock = matches.filter(({ product: p }) => p.stock > 0);
-  const pool = inStock.length ? inStock : matches;
-  // Only surface products with a meaningful match. If nothing clears the bar,
-  // show an empty catalog so the model honestly says nothing fits instead of
-  // pushing irrelevant products.
-  const strong = pool.filter(({ score }) => score >= 5);
-  const shown = strong.slice(0, 4);
+  const shown = selectShown(matches);
 
   const userMsg = `${message}\n\n--- PRODUCT CATALOG (matches for this request, best first) ---\n${catalogBlock(shown)}\n--- END CATALOG ---`;
 
@@ -149,7 +144,7 @@ async function chat({ message, history = [], userId }) {
   let llm = false;
   if (env.ollama.enabled) {
     try {
-      reply = await ollamaChat([{ role: 'system', content: SYSTEM_PROMPT }, ...prior, { role: 'user', content: userMsg }]);
+      reply = await ollamaChat([{ role: 'system', content: pack.systemPrompt }, ...prior, { role: 'user', content: userMsg }]);
       llm = true;
     } catch {
       llm = false;
@@ -158,16 +153,17 @@ async function chat({ message, history = [], userId }) {
   if (!reply) {
     const names = shown.map(({ product: p }) => `**${p.title}**`).join(', ');
     reply = names
-      ? `Here are my top picks for you: ${names}. Tell me your skin type or main concern and I can narrow it down.`
-      : 'I could not find matching products in the catalog yet. Tell me your skin type and what you are looking for — cleanser, serum, sunscreen — and I will check again.';
+      ? `Here are my top picks for you: ${names}. Tell me more about what you need and I can narrow it down.`
+      : 'I could not find matching products in the catalog for that. Tell me what you are looking for and I will check again.';
   }
 
   return {
     reply,
     llm,
     model: env.ollama.model,
+    domain: pack.name,
     products: shown.map(({ product: p }) => serializeProduct(p)),
   };
 }
 
-module.exports = { chat, advisorStatus, matchProducts };
+module.exports = { chat, advisorStatus, matchProducts, selectShown, pack };

@@ -9,4 +9,5 @@ module.exports = {
   Message: require('./Message'),
   Notification: require('./Notification'),
   Product: require('./Product'),
+  AdvisorThread: require('./AdvisorThread'),
 };

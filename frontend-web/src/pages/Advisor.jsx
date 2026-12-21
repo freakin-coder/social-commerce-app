@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import ProductCard from '../components/ProductCard'
-import { SparklesIcon, SendIcon } from '../components/Icons'
+import { SparklesIcon, SendIcon, ChatIcon, PlusIcon, TrashIcon } from '../components/Icons'
 import { Spinner, ErrorText } from '../components/ui'
 
 const SUGGESTIONS = [
@@ -12,6 +12,12 @@ const SUGGESTIONS = [
   'Recommend a moisturizer for dry skin',
 ]
 
+const greeting = (name) => ({
+  role: 'assistant',
+  content: `Hi ${name}! I'm your beauty advisor. Tell me your skin type and what you're looking for — cleanser, serum, sunscreen — and I'll recommend products from the shop.`,
+  products: [],
+})
+
 // Minimal **bold** markdown rendering for advisor replies.
 function RichText({ text }) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -19,24 +25,41 @@ function RichText({ text }) {
   )
 }
 
+const toUiMessage = (m) => ({ role: m.role, content: m.content, products: m.products || [] })
+
 export default function Advisor() {
   const { user } = useAuth()
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content: `Hi ${user?.displayName?.split(' ')[0] || 'there'}! I'm your beauty advisor. Tell me your skin type and what you're looking for — cleanser, serum, sunscreen — and I'll recommend products from the shop.`,
-      products: [],
-    },
-  ])
+  const [messages, setMessages] = useState([greeting(user?.displayName?.split(' ')[0] || 'there')])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
   const [error, setError] = useState('')
+  const [threadId, setThreadId] = useState(null)
+  const [threads, setThreads] = useState([])
+  const [showHistory, setShowHistory] = useState(false)
+  const [loadingThread, setLoadingThread] = useState(false)
   const bottomRef = useRef(null)
+
+  const refreshThreads = () => api.advisorThreads().then((d) => setThreads(d.threads || [])).catch(() => {})
 
   useEffect(() => {
     api.advisorStatus().then((d) => setStatus(d.advisor)).catch(() => setStatus({ reachable: false }))
+    refreshThreads()
   }, [])
+
+  // Restore the most recent conversation, if any.
+  useEffect(() => {
+    if (threads.length && !threadId && !loadingThread) {
+      const latest = threads[0]
+      api.advisorThread(latest.id)
+        .then((d) => {
+          const msgs = (d.thread?.messages || []).map(toUiMessage)
+          setMessages(msgs.length ? msgs : [greeting(user?.displayName?.split(' ')[0] || 'there')])
+          setThreadId(latest.id)
+        })
+        .catch(() => {})
+    }
+  }, [threads]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -47,12 +70,13 @@ export default function Advisor() {
     if (!message || busy) return
     setInput('')
     setError('')
-    const history = messages.slice(1).map(({ role, content }) => ({ role, content })).slice(-10)
     setMessages((ms) => [...ms, { role: 'user', content: message, products: [] }])
     setBusy(true)
     try {
-      const res = await api.advisorChat(message, history)
-      setMessages((ms) => [...ms, { role: 'assistant', content: res.reply, products: res.products || [], llm: res.llm }])
+      const res = await api.advisorChat(message, threadId)
+      setThreadId(res.threadId)
+      setMessages((ms) => [...ms, { role: 'assistant', content: res.reply, products: res.products || [] }])
+      refreshThreads()
     } catch (e) {
       setError(e.message || 'Advisor is unavailable right now')
       setMessages((ms) => ms.slice(0, -1))
@@ -62,21 +86,82 @@ export default function Advisor() {
     }
   }
 
+  function newChat() {
+    setThreadId(null)
+    setMessages([greeting(user?.displayName?.split(' ')[0] || 'there')])
+    setShowHistory(false)
+  }
+
+  async function openThread(id) {
+    setLoadingThread(true)
+    setShowHistory(false)
+    try {
+      const d = await api.advisorThread(id)
+      const msgs = (d.thread?.messages || []).map(toUiMessage)
+      setMessages(msgs.length ? msgs : [greeting(user?.displayName?.split(' ')[0] || 'there')])
+      setThreadId(id)
+    } catch {
+      setError('Could not load that conversation')
+    } finally {
+      setLoadingThread(false)
+    }
+  }
+
+  async function deleteThread(id, e) {
+    e.stopPropagation()
+    await api.advisorDeleteThread(id).catch(() => {})
+    if (id === threadId) newChat()
+    refreshThreads()
+  }
+
   return (
     <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-2xl flex-col md:h-[calc(100vh-4rem)]">
-      <div className="mb-3 flex items-center gap-3">
+      <div className="relative mb-3 flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-purple-500 text-white">
           <SparklesIcon className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-lg font-bold">Beauty Advisor</h1>
-          <p className="text-xs text-stone-500">
-            {status === null ? 'Checking AI status…' : status?.reachable ? `Powered by ${status.model} (local)` : status?.enabled ? 'AI offline — showing catalog matches only' : 'Advisor disabled'}
+          <p className="truncate text-xs text-stone-500">
+            {status === null ? 'Checking AI status…' : status?.reachable ? `Powered by ${status.model} (${status.domain || 'beauty'}, local)` : status?.enabled ? 'AI offline — showing catalog matches only' : 'Advisor disabled'}
           </p>
         </div>
+        <button className="btn-ghost px-2" title="New chat" onClick={newChat}>
+          <PlusIcon className="h-5 w-5" />
+        </button>
+        <button className="btn-ghost relative px-2" title="Chat history" onClick={() => setShowHistory((s) => !s)}>
+          <ChatIcon className="h-5 w-5" />
+          {threads.length > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-brand-600 px-1 text-center text-[10px] font-bold text-white">{threads.length}</span>}
+        </button>
       </div>
 
+      {showHistory && (
+        <div className="card absolute right-0 top-full z-20 max-h-80 w-72 overflow-y-auto p-2 shadow-lg">
+          {threads.length === 0 && <p className="p-3 text-sm text-stone-500">No past conversations</p>}
+          {threads.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => openThread(t.id)}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-stone-100 ${t.id === threadId ? 'bg-brand-50 font-semibold' : ''}`}
+            >
+              <span className="min-w-0 flex-1 truncate">{t.title || 'Conversation'}</span>
+              <span
+                role="button"
+                tabIndex={0}
+                className="p-1 text-stone-400 hover:text-red-500"
+                onClick={(e) => deleteThread(t.id, e)}
+                onKeyDown={(e) => e.key === 'Enter' && deleteThread(t.id, e)}
+                aria-label="Delete conversation"
+              >
+                <TrashIcon className="h-4 w-4" />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="card flex-1 space-y-4 overflow-y-auto p-4">
+        {loadingThread && <Spinner />}
         {messages.map((m, i) => (
           <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex gap-3'}>
             {m.role === 'assistant' && (

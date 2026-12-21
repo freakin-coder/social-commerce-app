@@ -28,6 +28,7 @@ const env = {
     url: (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, ''),
     model: process.env.OLLAMA_MODEL || 'qwen2.5:3b',
     enabled: process.env.ADVISOR_ENABLED !== 'false',
+    domain: process.env.ADVISOR_DOMAIN || 'beauty',
   },
 };
 
