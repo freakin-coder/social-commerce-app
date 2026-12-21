@@ -10,12 +10,23 @@ import { timeAgo } from '../lib/time'
 const verb = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', message: 'sent you a message' }
 
 export default function Notifications() {
-  const { setUnreadNotifications } = useRealtime()
+  const { socket, setUnreadNotifications } = useRealtime()
   const list = useInfiniteList((cursor) => api.notifications(cursor), [])
 
   useEffect(() => {
     api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
   }, [setUnreadNotifications])
+
+  const { setItems } = list
+  useEffect(() => {
+    if (!socket) return
+    const onNew = (n) => {
+      setItems((prev) => (prev.some((x) => x.id === n.id) ? prev : [n, ...prev]))
+      api.readAllNotifications().then(() => setUnreadNotifications(0)).catch(() => {})
+    }
+    socket.on('notification:new', onNew)
+    return () => socket.off('notification:new', onNew)
+  }, [socket, setItems, setUnreadNotifications])
 
   const open = (n) => {
     if (n.conversation) router.push(`/chat/${n.conversation}`)
