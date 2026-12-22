@@ -8,7 +8,7 @@ Browser ──▶ Cloudflare Pages (static web app, free)
                 ▼
         Render/Koyeb free web service (Express + Socket.io)
                 │  MONGO_URI ──▶ MongoDB Atlas M0 (free, 512 MB)
-                │  OLLAMA_URL ──▶ Cloudflare named tunnel ──▶ your laptop's Ollama
+                │  OLLAMA_URL ──▶ Tailscale Funnel ──▶ laptop ollama-proxy ──▶ Ollama :11434
 ```
 
 All signups are free and need no credit card. Laptop must be on for AI replies;
@@ -47,26 +47,44 @@ without it the advisor falls back to keyword product matching automatically.
 
 The `public/_redirects` file already handles SPA client-side routing.
 
-## 4. Ollama tunnel (your laptop = the SLM host)
+## 4. Ollama tunnel (your laptop = the SLM host) — Tailscale Funnel (chosen path)
 
-One-time setup after your Cloudflare account exists:
+**Current setup (verified working 2026-12-22):**
 
-```bash
-# login (opens browser)
-"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel login
-
-# create a named tunnel → gives you a UUID + credentials json
-"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel create vibe-ollama
-
-# route a hostname (in Zero Trust → Networks → Tunnels, or via config.yml):
-#   vibe-ollama.example.com  →  http://localhost:11434
-
-# run it (config at %USERPROFILE%\.cloudflared\config.yml)
-"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel run vibe-ollama
+```
+OLLAMA_URL=https://laptop-lfob71uj.tailc3582b.ts.net
 ```
 
-Set `OLLAMA_URL=https://vibe-ollama.example.com` in the API env. Keep the tunnel
-running (or set it to auto-start) whenever you want live AI replies.
+How it works:
+
+- `tailscale funnel --bg 11500` exposes `https://laptop-lfob71uj.tailc3582b.ts.net` → `127.0.0.1:11500`
+- `backend/scripts/ollama-proxy.js` listens on `127.0.0.1:11500` and forwards to Ollama `127.0.0.1:11434`, rewriting the `Host` header — required because Ollama returns 403 for non-localhost Host headers (DNS-rebinding protection)
+- Funnel survives reboots (Tailscale service). The proxy script does NOT auto-start yet — run `node backend/scripts/ollama-proxy.js` after boot, or add a Scheduled Task / `pm2` later.
+
+One-time setup steps were:
+
+1. Install Tailscale on the laptop, log in (free, no card)
+2. Enable Funnel once: `tailscale funnel --bg 11434` prints an enable URL → approve in browser
+3. Start the proxy: `node backend/scripts/ollama-proxy.js`
+4. Repoint funnel: `tailscale funnel --https=443 off && tailscale funnel --bg 11500`
+
+Set `OLLAMA_URL=https://laptop-lfob71uj.tailc3582b.ts.net` in the API env. Keep the
+laptop awake for live AI replies; without it the advisor falls back to keyword
+product matching automatically.
+
+### Cloudflare named tunnel (alternative, needs a domain you own)
+
+Kept for later — useful once a real domain exists (e.g. for the product site).
+A `vibe-ollama` tunnel is already installed as a Windows service on this machine,
+but it has no public hostname until `productai.com`-style zone exists on the
+Cloudflare account (that domain belongs to someone else — do NOT use it).
+
+```bash
+# If a domain is later added to Cloudflare:
+# Zero Trust → Networks → Tunnels → vibe-ollama → Published application routes
+#   ollama.<yourdomain> → http://localhost:11500   (use the proxy port!)
+# then OLLAMA_URL=https://ollama.<yourdomain>
+```
 
 Note: quick tunnels (`--url`, trycloudflare.com) need no account but rotate URLs
 and were returning edge 403s — don't use them for this.
