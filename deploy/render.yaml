@@ -1,0 +1,36 @@
+# Render blueprint for the Vibe API. Deploy: Render dashboard → New → Blueprint → this repo.
+# Free web service (spins down after ~15 min idle; first request takes ~1 min to wake).
+services:
+  - type: web
+    name: vibe-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: MONGO_URI # Atlas M0 SRV connection string (set in dashboard, marked secret)
+        sync: false
+      - key: JWT_SECRET # openssl rand -hex 32
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CORS_ORIGINS # https://<your-pages-domain>.pages.dev
+        sync: false
+      - key: CLIENT_URL # same as CORS origin
+        sync: false
+      - key: OLLAMA_URL # https://<your named tunnel> — laptop-hosted SLM
+        sync: false
+      - key: OLLAMA_MODEL
+        value: qwen2.5:3b
+      - key: EMBEDDING_MODEL
+        value: nomic-embed-text
+      - key: ADVISOR_DOMAIN
+        value: beauty
+      - key: ADVISOR_ENABLED
+        value: "true"
