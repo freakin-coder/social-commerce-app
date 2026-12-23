@@ -5,7 +5,6 @@ services:
     name: vibe-api
     runtime: node
     plan: free
-    branch: devin/1766328000-initial-app
     rootDir: backend
     buildCommand: npm ci
     startCommand: node src/server.js
